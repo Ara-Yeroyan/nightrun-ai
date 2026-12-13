@@ -1,27 +1,10 @@
 # Nightrun
 
-A Claude Code plugin for big local jobs: renders, builds, large test runs, scraping loops, local models.
-It keeps your laptop cool, avoids repeated work, and reviews each long run so the next one is faster.
+**Long agent jobs that survive crashes, keep your laptop cool, and get faster every run.**
 
-| Phase | Feature | Command |
-|---|---|---|
-| Before | Load and heat check (max 2 heavy jobs across sessions) | `hl load` |
-| Before | Time estimate from a measured sample | `hl estimate` |
-| Before | Reuse existing downloads, verified by SHA-256 | `hl find`, `hl register` |
-| Before | Parallel planner (waves, file conflicts, heavy limit, Mermaid) | `hl plan` |
-| Before | Disk space check | `hl disk` |
-| Before | Other agent sessions in the same folder | `hl clash` |
-| During | Thread limits and lower priority, PID tracking, log file | `hl run` |
-| During | Resumable progress log (one JSON line per item) | `scripts/progress.py` |
-| During | Smoke test first, no huge globs | skill guidance |
-| After | Run review: timeline, slowest steps, failed/repeated commands, missed parallelism, tokens | `hl review` |
-| After | Comparison with the previous run of the same kind | `hl review --label` |
-| After | Pipeline diagram and fixes, lessons saved only with approval | `run-reviewer` agent |
-| After | Stop leftover processes | `hl cleanup` |
-
-`hl` = `python3 scripts/hl.py`. Python 3.9+, standard library only.
-Priority and thermal features use macOS `taskpolicy` and `pmset`; elsewhere `nice` is used and the
-thermal check reports "unknown".
+A Claude Code plugin for big local work: renders, builds, large test suites, scraping loops, dataset
+processing, local models. Start the job, go to sleep, wake up to results, and let the next run learn
+from this one.
 
 ## Install
 
@@ -32,29 +15,93 @@ In Claude Code:
 /plugin install nightrun-ai@nightrun-ai
 ```
 
-Local test without installing:
+Try it for one session without installing:
 
 ```bash
 claude --plugin-dir /path/to/nightrun-ai
 ```
 
-## Skills
+## What you get
 
-- `big-job`: before and during heavy work.
-- `run-review`: after a long run.
+### Slash commands
 
-## Data
+| Command | What it does |
+|---|---|
+| `/nightrun-ai:preflight` | Load, heat, disk and other-session checks, plus a timed estimate. Ends with GO or WAIT |
+| `/nightrun-ai:plan` | Splits a task into waves that can run in parallel safely, with a Mermaid diagram |
+| `/nightrun-ai:review` | Reviews a finished session: timeline, wasted time, missed parallelism, fixes |
+| `/nightrun-ai:lessons` | Shows or adds lessons learned in this project |
+| `/nightrun-ai:cleanup` | Lists or stops processes Nightrun started |
 
-State lives in `~/.nightrun/` (override with `NIGHTRUN_HOME`): registered downloads, run history,
-PIDs started through `hl run`. Download search folders: `NIGHTRUN_SEARCH_DIRS` (path list).
-Nothing is sent over the network.
+### Skills (used automatically when relevant)
+
+- **big-job**: before and during heavy work.
+- **run-review**: after a long or slow run.
+
+### Subagents
+
+- **run-reviewer**: reads a run report and transcript, draws the pipeline, finds the biggest time sinks.
+- **parallel-planner**: turns a task into a dependency plan; never executes it.
+- **lessons-keeper**: turns approved findings into short lessons and keeps the file tidy.
+
+### Hooks (warn only, never block)
+
+| Event | What happens |
+|---|---|
+| Before a heavy Bash command | If 2 heavy jobs already run, the Mac is hot, or threads are unlimited, Claude gets a warning |
+| Session start | The project's `.nightrun/lessons.md` is loaded into context |
+| End of a long session (30 min+) | One suggestion to run `/nightrun-ai:review` |
+
+### The `nightrun` command
+
+On PATH while the plugin is enabled (from `bin/`). Python 3.9+, standard library only.
+
+| Phase | Command | What it does |
+|---|---|---|
+| Before | `nightrun load` | Load, heat, heavy jobs across sessions; GO or WAIT |
+| Before | `nightrun estimate` | Total time from a timed sample |
+| Before | `nightrun smoke` | Run the pipeline on 1-2 items, check exit code and that outputs exist and parse |
+| Before | `nightrun find` / `register` | Reuse existing downloads, verified by SHA-256 |
+| Before | `nightrun plan` | Parallel waves, file conflicts, heavy-step limit, Mermaid |
+| Before | `nightrun disk` / `clash` | Free space; other agents in the same folder |
+| During | `nightrun run` | Thread limits, lower priority, log file, PID tracking |
+| During | `scripts/nightrun/progress.py` | Resumable progress: one JSON line per item, skip done items on restart |
+| After | `nightrun sessions` | Recent sessions with their length |
+| After | `nightrun review` | Timeline, slowest steps, failed and repeated commands, missed parallelism, tokens, comparison with the last run of the same kind |
+| After | `nightrun lessons` | Show or add project lessons |
+| After | `nightrun cleanup` | Stop leftover processes |
+
+## Layout
+
+```
+.claude-plugin/   plugin.json, marketplace.json
+bin/nightrun      CLI entry point
+scripts/nightrun/ load, estimate, smoke, downloads, plan, run, sysops, review, lessons, progress
+scripts/hooks.py  the three hooks
+hooks/hooks.json  hook wiring
+commands/         slash commands
+skills/           big-job, run-review
+agents/           run-reviewer, parallel-planner, lessons-keeper
+tests/
+```
+
+## Platform
+
+macOS gets full priority and heat features (`taskpolicy`, `pmset`). On Linux, `nice` is used and the heat
+check says "unknown".
+
+## Data and privacy
+
+Nothing is sent over the network. State lives in `~/.nightrun/` (override with `NIGHTRUN_HOME`):
+registered downloads, run history, PIDs started through `nightrun run`. Lessons live in each project's
+`.nightrun/lessons.md`. Download search folders: `NIGHTRUN_SEARCH_DIRS`.
 
 ## Tests
 
 ```bash
-python3 -I tests/test_hl.py
+python3 -I tests/test_nightrun.py
 ```
 
-## License
+## Author
 
-MIT
+Ara Yeroyan (Lemma Group), https://ara-yeroyan.github.io . MIT license.

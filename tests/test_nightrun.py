@@ -3,15 +3,18 @@ import os
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
-import hl  # noqa: E402
-from progress import Progress  # noqa: E402
+from nightrun import load as _l, plan as _p, downloads as _d, review as _r  # noqa: E402
+import types
+hl = types.SimpleNamespace(plan_waves=_p.plan_waves, sha256=__import__("nightrun.common", fromlist=["x"]).sha256, analyse=_r.analyse, parse_transcript=_r.parse_transcript)
+from nightrun.progress import Progress  # noqa: E402
 
-HL = [sys.executable, "-I", str(ROOT / "scripts" / "hl.py")]
+HL = [sys.executable, "-I", str(ROOT / "bin" / "nightrun")]
 
 
 def run(*args, env=None):
@@ -133,6 +136,71 @@ class Review(unittest.TestCase):
             r = run("review", str(p), "--label", "train", env=env)
             self.assertIn("Versus last 'train' run", r.stdout)
             self.assertIn("```mermaid", r.stdout)
+
+
+HOOKS = [sys.executable, "-I", str(ROOT / "scripts" / "hooks.py")]
+
+
+def hook(name, payload, env=None):
+    return subprocess.run(HOOKS + [name], input=json.dumps(payload), capture_output=True, text=True, env=env)
+
+
+class V02(unittest.TestCase):
+    def test_smoke_pass_and_fail(self):
+        with tempfile.TemporaryDirectory() as d:
+            out = Path(d) / "o.jsonl"
+            ok = run("smoke", "--expect", str(out), "--total-items", "10", "--", sys.executable, "-c",
+                     f"import os,json;open({str(out)!r},'w').write(json.dumps({{'n':os.environ['NIGHTRUN_LIMIT']}})+'\\n')")
+            self.assertEqual(ok.returncode, 0, ok.stdout + ok.stderr)
+            self.assertIn("PASSED", ok.stdout)
+            bad = run("smoke", "--expect", str(Path(d) / "missing.json"), "--", sys.executable, "-c", "pass")
+            self.assertEqual(bad.returncode, 1)
+            self.assertIn("was not created", bad.stdout)
+
+    def test_lessons_dedupe(self):
+        with tempfile.TemporaryDirectory() as d:
+            run("lessons", "--project", d, "--add", "use find with xargs")
+            run("lessons", "--project", d, "--add", "use find with xargs")
+            text = (Path(d) / ".nightrun" / "lessons.md").read_text()
+            self.assertEqual(text.count("use find with xargs"), 1)
+
+    def test_sessions_and_latest_skips_active(self):
+        with tempfile.TemporaryDirectory() as d:
+            proj = Path(d) / "p"
+            proj.mkdir()
+            old, new = proj / "old.jsonl", proj / "new.jsonl"
+            for f in (old, new):
+                f.write_text(json.dumps({"timestamp": "2026-12-13T10:00:00Z"}) + "\n" +
+                             json.dumps({"timestamp": "2026-12-13T11:00:00Z"}) + "\n")
+            os.utime(old, (time.time() - 3600, time.time() - 3600))
+            env = dict(os.environ, NIGHTRUN_TRANSCRIPTS=d)
+            self.assertIn("1h 0m", run("sessions", env=env).stdout)
+            from nightrun import review
+            os.environ["NIGHTRUN_TRANSCRIPTS"] = d
+            try:
+                self.assertEqual(review.latest_transcript(), old)
+            finally:
+                del os.environ["NIGHTRUN_TRANSCRIPTS"]
+
+    def test_hooks_warn_only(self):
+        r = hook("pre-bash", {"tool_input": {"command": "make -C build all"}})
+        self.assertEqual(r.returncode, 0)
+        self.assertIn("additionalContext", r.stdout)
+        self.assertEqual(hook("pre-bash", {"tool_input": {"command": "ls"}}).stdout, "")
+        self.assertEqual(subprocess.run(HOOKS + ["stop"], input="garbage", capture_output=True, text=True).returncode, 0)
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / ".nightrun").mkdir()
+            (Path(d) / ".nightrun" / "lessons.md").write_text("- lesson one")
+            self.assertIn("lesson one", hook("session-start", {"cwd": d}).stdout)
+            t = Path(d) / "t.jsonl"
+            t.write_text(json.dumps({"timestamp": "2026-12-13T10:00:00Z"}) + "\n" +
+                         json.dumps({"timestamp": "2026-12-13T11:00:00Z"}) + "\n")
+            env = dict(os.environ, CLAUDE_PLUGIN_DATA=d)
+            first = hook("stop", {"transcript_path": str(t), "session_id": "s"}, env)
+            self.assertIn("systemMessage", first.stdout)
+            self.assertEqual(hook("stop", {"transcript_path": str(t), "session_id": "s"}, env).stdout, "")
+            self.assertEqual(hook("stop", {"transcript_path": str(t), "session_id": "s2",
+                                           "stop_hook_active": True}, env).stdout, "")
 
 
 if __name__ == "__main__":

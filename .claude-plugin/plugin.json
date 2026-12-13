@@ -1,8 +1,21 @@
 {
   "name": "nightrun-ai",
-  "version": "0.1.0",
-  "description": "Plan, run and review big local jobs: load and heat check, time estimate, download reuse, parallel planning, thread and priority limits, resumable progress, and a post-run review that finds wasted time and proposes fixes.",
-  "author": { "name": "Lemma Group", "url": "https://lemma-research.pages.dev" },
+  "version": "0.2.0",
+  "description": "Long agent jobs that survive crashes, keep your laptop cool, and get faster every run: preflight checks, smoke tests, resumable progress, parallel planning, warn-only hooks and post-run reviews with saved lessons.",
+  "author": {
+    "name": "Ara Yeroyan (Lemma Group)",
+    "url": "https://ara-yeroyan.github.io"
+  },
   "license": "MIT",
-  "keywords": ["performance", "batch", "thermal", "resume", "parallel", "review", "local"]
+  "keywords": [
+    "performance",
+    "batch",
+    "thermal",
+    "resume",
+    "parallel",
+    "review",
+    "local"
+  ],
+  "homepage": "https://github.com/Ara-Yeroyan/nightrun-ai",
+  "repository": "https://github.com/Ara-Yeroyan/nightrun-ai"
 }
