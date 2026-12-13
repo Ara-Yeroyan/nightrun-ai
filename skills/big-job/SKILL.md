@@ -6,7 +6,7 @@ description: Use before and during any local job that runs longer than about a m
 # Big job
 
 Command: `nightrun` (on PATH while the plugin is enabled; otherwise
-`python3 "${CLAUDE_PLUGIN_ROOT}/bin/nightrun"`). Python 3.9+, standard library only.
+`python3 "${CLAUDE_PLUGIN_ROOT}/bin/nightrun"`). Python 3.10+, standard library only.
 
 ## 1. Before starting
 

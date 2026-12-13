@@ -6,7 +6,7 @@
   <a href="https://github.com/Ara-Yeroyan/nightrun-ai/actions/workflows/ci.yml"><img src="https://github.com/Ara-Yeroyan/nightrun-ai/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <a href="https://github.com/Ara-Yeroyan/nightrun-ai/releases"><img src="https://img.shields.io/github/v/release/Ara-Yeroyan/nightrun-ai?color=6e7bff" alt="Release"></a>
   <img src="https://img.shields.io/badge/Claude%20Code-plugin-d97757" alt="Claude Code plugin">
-  <img src="https://img.shields.io/badge/python-3.9%2B-3776ab" alt="Python 3.9+">
+  <img src="https://img.shields.io/badge/python-3.10%2B-3776ab" alt="Python 3.10+">
   <img src="https://img.shields.io/badge/dependencies-none-3fb950" alt="No dependencies">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT"></a>
 </p>
@@ -79,7 +79,7 @@ claude --plugin-dir /path/to/nightrun-ai
 
 ### The `nightrun` command
 
-On PATH while the plugin is enabled (from `bin/`). Python 3.9+, standard library only.
+On PATH while the plugin is enabled (from `bin/`). Python 3.10+, standard library only.
 
 | Phase | Command | What it does |
 |---|---|---|
