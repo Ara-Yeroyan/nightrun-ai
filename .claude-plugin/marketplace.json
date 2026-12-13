@@ -1,0 +1,14 @@
+{
+  "name": "nightrun-ai",
+  "description": "Nightrun: tools for big local jobs run by AI coding agents.",
+  "owner": {
+    "name": "Lemma Group"
+  },
+  "plugins": [
+    {
+      "name": "nightrun-ai",
+      "source": "./",
+      "description": "Plan, run and review big local jobs: load and heat check, estimates, download reuse, parallel planning, resumable progress, post-run review."
+    }
+  ]
+}

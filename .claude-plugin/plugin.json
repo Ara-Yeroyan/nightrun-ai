@@ -1,0 +1,8 @@
+{
+  "name": "nightrun-ai",
+  "version": "0.1.0",
+  "description": "Plan, run and review big local jobs: load and heat check, time estimate, download reuse, parallel planning, thread and priority limits, resumable progress, and a post-run review that finds wasted time and proposes fixes.",
+  "author": { "name": "Lemma Group", "url": "https://lemma-research.pages.dev" },
+  "license": "MIT",
+  "keywords": ["performance", "batch", "thermal", "resume", "parallel", "review", "local"]
+}
