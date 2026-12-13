@@ -15,6 +15,12 @@ In Claude Code:
 /plugin install nightrun-ai@nightrun-ai
 ```
 
+Optional: let Claude run `nightrun` without asking each time. Add to `.claude/settings.json`:
+
+```json
+{ "permissions": { "allow": ["Bash(nightrun *)"] } }
+```
+
 Try it for one session without installing:
 
 ```bash

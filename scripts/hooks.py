@@ -21,6 +21,7 @@ HEAVY_CMD = re.compile(
     r"(^|[\s;&|(])(blender|make|ninja|cmake --build|gradle|gradlew|mvn|cargo build|cargo test|"
     r"pytest|tox|nox|npm (run )?(build|test)|pnpm (run )?(build|test)|yarn (build|test)|"
     r"ffmpeg|ollama run|llama|torchrun|accelerate launch|python3? .*(train|render|bench|batch|scrape))\b")
+QUICK = re.compile(r"(\s|^)(-v|-V|--version|--help|-h|help|--dry-run)(\s|$)")
 LIMITED = re.compile(r"taskpolicy|\bnice\b|nightrun run|--threads|-t \d|-j ?\d|--max-workers|-n ?\d")
 LONG_SESSION_SECONDS = 30 * 60
 
@@ -31,7 +32,7 @@ def emit(obj: dict) -> None:
 
 def pre_bash(inp: dict) -> None:
     cmd = (inp.get("tool_input") or {}).get("command", "")
-    if not HEAVY_CMD.search(cmd):
+    if not HEAVY_CMD.search(cmd) or QUICK.search(cmd):
         return
     from nightrun.load import heavy_processes, thermal
     heavy = heavy_processes()

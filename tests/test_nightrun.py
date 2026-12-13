@@ -187,6 +187,7 @@ class V02(unittest.TestCase):
         self.assertEqual(r.returncode, 0)
         self.assertIn("additionalContext", r.stdout)
         self.assertEqual(hook("pre-bash", {"tool_input": {"command": "ls"}}).stdout, "")
+        self.assertEqual(hook("pre-bash", {"tool_input": {"command": "make -v"}}).stdout, "")
         self.assertEqual(subprocess.run(HOOKS + ["stop"], input="garbage", capture_output=True, text=True).returncode, 0)
         with tempfile.TemporaryDirectory() as d:
             (Path(d) / ".nightrun").mkdir()
