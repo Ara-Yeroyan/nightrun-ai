@@ -1,10 +1,29 @@
-# Nightrun
+<p align="center">
+  <img src="assets/banner.svg" alt="Nightrun: long agent jobs that survive crashes, keep your laptop cool, and get faster every run" width="100%">
+</p>
 
-**Long agent jobs that survive crashes, keep your laptop cool, and get faster every run.**
+<p align="center">
+  <a href="https://github.com/Ara-Yeroyan/nightrun-ai/actions/workflows/ci.yml"><img src="https://github.com/Ara-Yeroyan/nightrun-ai/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://github.com/Ara-Yeroyan/nightrun-ai/releases"><img src="https://img.shields.io/github/v/release/Ara-Yeroyan/nightrun-ai?color=6e7bff" alt="Release"></a>
+  <img src="https://img.shields.io/badge/Claude%20Code-plugin-d97757" alt="Claude Code plugin">
+  <img src="https://img.shields.io/badge/python-3.9%2B-3776ab" alt="Python 3.9+">
+  <img src="https://img.shields.io/badge/dependencies-none-3fb950" alt="No dependencies">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT"></a>
+</p>
 
-A Claude Code plugin for big local work: renders, builds, large test suites, scraping loops, dataset
-processing, local models. Start the job, go to sleep, wake up to results, and let the next run learn
-from this one.
+<p align="center">
+  <b>Long agent jobs that survive crashes, keep your laptop cool, and get faster every run.</b>
+</p>
+
+## Why
+
+- **Hour 2 of a batch, it crashes.** You start over. With Nightrun, every finished item is saved; the rerun skips them.
+- **Your laptop sounds like a jet.** Three agents each started a render. Nightrun counts heavy jobs across sessions, caps threads and lowers priority, and warns before a fourth starts.
+- **Every run is as slow as the last.** Nightrun reviews the finished session (where time went, what could have run in parallel, what failed twice) and saves lessons that load into the next session.
+
+<p align="center">
+  <img src="assets/demo.svg" alt="nightrun load and nightrun review output" width="85%">
+</p>
 
 ## Install
 
@@ -101,6 +120,11 @@ check says "unknown".
 Nothing is sent over the network. State lives in `~/.nightrun/` (override with `NIGHTRUN_HOME`):
 registered downloads, run history, PIDs started through `nightrun run`. Lessons live in each project's
 `.nightrun/lessons.md`. Download search folders: `NIGHTRUN_SEARCH_DIRS`.
+
+## Contributing
+
+Issues and pull requests welcome; see [CONTRIBUTING.md](CONTRIBUTING.md). Security reports: [SECURITY.md](SECURITY.md).
+Changes: [CHANGELOG.md](CHANGELOG.md).
 
 ## Tests
 

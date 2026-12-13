@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="320" viewBox="0 0 1280 320">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0b1026"/><stop offset="0.6" stop-color="#1a2150"/><stop offset="1" stop-color="#2b1f5c"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#ffe9a8" stop-opacity="0.55"/><stop offset="1" stop-color="#ffe9a8" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="1280" height="320" fill="url(#sky)"/>
+  <g fill="#ffffff">
+    <circle cx="90" cy="60" r="1.6" opacity=".8"/><circle cx="210" cy="250" r="1.2" opacity=".6"/>
+    <circle cx="420" cy="40" r="1.4" opacity=".7"/><circle cx="640" cy="280" r="1.1" opacity=".5"/>
+    <circle cx="760" cy="70" r="1.7" opacity=".8"/><circle cx="980" cy="260" r="1.2" opacity=".6"/>
+    <circle cx="1210" cy="50" r="1.5" opacity=".7"/><circle cx="1150" cy="290" r="1.1" opacity=".5"/>
+    <circle cx="330" cy="150" r="1" opacity=".5"/><circle cx="880" cy="160" r="1" opacity=".5"/>
+  </g>
+  <circle cx="1080" cy="140" r="110" fill="url(#glow)"/>
+  <circle cx="1080" cy="140" r="54" fill="#ffe9a8"/>
+  <circle cx="1104" cy="124" r="50" fill="#1f2556"/>
+  <text x="96" y="150" font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif" font-size="84" font-weight="800" fill="#ffffff" letter-spacing="-1">Nightrun</text>
+  <text x="100" y="204" font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif" font-size="28" fill="#c9cff5">Long agent jobs that survive crashes, keep your laptop cool,</text>
+  <text x="100" y="242" font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif" font-size="28" fill="#c9cff5">and get faster every run.</text>
+  <text x="100" y="288" font-family="SFMono-Regular, Menlo, Consolas, monospace" font-size="18" fill="#8f97d6">Claude Code plugin  ·  preflight  ·  smoke test  ·  resume  ·  run review  ·  lessons</text>
+</svg>

@@ -1,0 +1,24 @@
+name: Bug report
+description: Something in Nightrun did not work
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: Command or slash command you ran, what you expected, what you got.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Nightrun version and OS
+      placeholder: "0.2.0, macOS 15 / Ubuntu 24.04, Python 3.12, Claude Code 2.x"
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: Output
+      description: Paste the output. Remove paths, names or tokens you do not want public.
+      render: text

@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="470" viewBox="0 0 900 470">
+  <rect width="900" height="470" rx="12" fill="#0f1220"/>
+  <rect width="900" height="36" rx="12" fill="#1a1e33"/><rect y="24" width="900" height="12" fill="#1a1e33"/>
+  <circle cx="22" cy="18" r="6" fill="#ff5f57"/><circle cx="42" cy="18" r="6" fill="#febc2e"/><circle cx="62" cy="18" r="6" fill="#28c840"/>
+  <text x="450" y="23" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="13" fill="#8a90b8">nightrun — real output from a 3.5 hour agent session</text>
+  <g font-family="SFMono-Regular, Menlo, Consolas, monospace" font-size="15">
+    <text x="24" y="72" fill="#7ee787">$ <tspan fill="#e6e8f5">nightrun load</tspan></text>
+    <text x="24" y="96" fill="#c9cff5">Load 2.2 on 16 cores. Thermal: normal.</text>
+    <text x="24" y="118" fill="#c9cff5">Heavy jobs running: 0 (limit 2)</text>
+    <text x="24" y="140" fill="#7ee787" font-weight="700">Verdict: GO</text>
+    <text x="24" y="182" fill="#7ee787">$ <tspan fill="#e6e8f5">nightrun review --label research</tspan></text>
+    <text x="24" y="206" fill="#e6e8f5" font-weight="700"># Run review</text>
+    <text x="24" y="230" fill="#c9cff5">- Session span: 3h 35m; time inside tools: 7m 5s</text>
+    <text x="24" y="252" fill="#c9cff5">- Tool calls: 109 (2 failed)</text>
+    <text x="24" y="274" fill="#c9cff5">- Tokens: 100,343 out, 22,312,685 cache read</text>
+    <text x="24" y="306" fill="#e6e8f5" font-weight="700">## Findings</text>
+    <text x="24" y="330" fill="#ffa657">- error: browser navigate failed (2x)</text>
+    <text x="24" y="352" fill="#ffa657">- glob: wide */ glob can exceed the argument limit;</text>
+    <text x="96" y="374" fill="#ffa657">use find -print0 | xargs -0</text>
+    <text x="24" y="406" fill="#e6e8f5" font-weight="700">## Timeline (slowest 40 steps)</text>
+    <g>
+      <rect x="24" y="420" width="140" height="12" rx="3" fill="#6e7bff"/><rect x="170" y="420" width="60" height="12" rx="3" fill="#a371f7"/>
+      <rect x="236" y="420" width="220" height="12" rx="3" fill="#6e7bff"/><rect x="462" y="420" width="40" height="12" rx="3" fill="#3fb950"/>
+      <rect x="508" y="420" width="180" height="12" rx="3" fill="#a371f7"/><rect x="694" y="420" width="90" height="12" rx="3" fill="#6e7bff"/>
+      <text x="24" y="452" fill="#8a90b8" font-size="12">Bash · Agent · WebSearch  (Mermaid Gantt in the full report)</text>
+    </g>
+  </g>
+</svg>

@@ -1,0 +1,39 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+        python: ["3.9", "3.13"]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Unit tests
+        run: python -I tests/test_nightrun.py -v
+      - name: CLI smoke
+        run: |
+          python -I bin/nightrun --help
+          python -I bin/nightrun load || test $? -eq 3
+          python -I bin/nightrun disk --need 1K
+  validate:
+    runs-on: ubuntu-latest
+    continue-on-error: true  # the CLI may change; unit tests are the gate
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Validate plugin manifest and components
+        run: |
+          npm install -g @anthropic-ai/claude-code
+          claude plugin validate .
