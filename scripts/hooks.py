@@ -5,7 +5,9 @@
   hooks.py session-start  SessionStart: load .nightrun/lessons.md into context
   hooks.py stop           Stop: after a long session, suggest a run review (once per session)
 
-Any internal error exits 0 silently, so a hook bug can never break the user's session.
+Add `--host claude|codex|cursor` (default claude). Each host gets replies in its own documented shape.
+Cursor's shell hook must always answer {"permission": "allow"}, so nightrun never blocks a command there.
+Any internal error exits 0 (and still allows on Cursor), so a hook bug can never break the user's session.
 """
 from __future__ import annotations
 
@@ -26,12 +28,38 @@ LIMITED = re.compile(r"taskpolicy|\bnice\b|nightrun run|--threads|-t \d|-j ?\d|-
 LONG_SESSION_SECONDS = 30 * 60
 
 
+HOST = "claude"
+EVENT = {"pre-bash": "PreToolUse", "session-start": "SessionStart"}
+
+
 def emit(obj: dict) -> None:
     print(json.dumps(obj))
 
 
+def context(mode: str, text: str) -> None:
+    """Add text to the agent's context, in the host's format."""
+    if HOST == "cursor":
+        emit({"permission": "allow", "agent_message": text} if mode == "pre-bash" else {"additional_context": text})
+    else:  # Claude Code and Codex share this shape
+        emit({"hookSpecificOutput": {"hookEventName": EVENT[mode], "additionalContext": text}})
+
+
+def plugin_root() -> str:
+    for var in ("CLAUDE_PLUGIN_ROOT", "PLUGIN_ROOT", "CURSOR_PLUGIN_ROOT"):
+        if os.environ.get(var):
+            return os.environ[var]
+    return str(Path(__file__).resolve().parent.parent)
+
+
+def data_dir() -> Path:
+    for var in ("CLAUDE_PLUGIN_DATA", "PLUGIN_DATA"):
+        if os.environ.get(var):
+            return Path(os.environ[var])
+    return Path(os.environ.get("NIGHTRUN_HOME") or Path.home() / ".nightrun")
+
+
 def pre_bash(inp: dict) -> None:
-    cmd = (inp.get("tool_input") or {}).get("command", "")
+    cmd = inp.get("command") or (inp.get("tool_input") or {}).get("command", "")
     if not HEAVY_CMD.search(cmd) or QUICK.search(cmd):
         return
     from nightrun.load import heavy_processes, thermal
@@ -46,17 +74,19 @@ def pre_bash(inp: dict) -> None:
     if not LIMITED.search(cmd):
         notes.append("Consider `nightrun run --threads 4 -- <command>` to cap threads and lower priority.")
     if notes and (len(heavy) >= 2 or therm.startswith("WARNING") or not LIMITED.search(cmd)):
-        emit({"hookSpecificOutput": {"hookEventName": "PreToolUse",
-                                     "additionalContext": "[nightrun] " + " ".join(notes)}})
+        context("pre-bash", "[nightrun] " + " ".join(notes))
 
 
 def session_start(inp: dict) -> None:
-    project = os.environ.get("CLAUDE_PROJECT_DIR") or inp.get("cwd") or "."
+    roots = inp.get("workspace_roots") or []
+    project = os.environ.get("CLAUDE_PROJECT_DIR") or inp.get("cwd") or (roots[0] if roots else ".")
     from nightrun.lessons import read_lessons
-    text = read_lessons(project).strip()
+    text = read_lessons(project).strip()[:6000]
+    if HOST != "claude":  # only Claude Code puts a plugin's bin/ on PATH
+        cli = f'python3 -I "{plugin_root()}/bin/nightrun"'
+        text = (f"[nightrun] If `nightrun` is not on PATH, run it as: {cli} <subcommand>\n\n" + text).strip()
     if text:
-        emit({"hookSpecificOutput": {"hookEventName": "SessionStart",
-                                     "additionalContext": text[:6000]}})
+        context("session-start", text)
 
 
 def stop(inp: dict) -> None:
@@ -66,8 +96,7 @@ def stop(inp: dict) -> None:
     sid = inp.get("session_id") or "unknown"
     if not path or not Path(path).exists():
         return
-    data = Path(os.environ.get("CLAUDE_PLUGIN_DATA") or Path.home() / ".nightrun")
-    marker = data / "reminded" / sid
+    marker = data_dir() / "reminded" / sid
     if marker.exists():
         return
     from nightrun.review import _span
@@ -75,16 +104,33 @@ def stop(inp: dict) -> None:
         return
     marker.parent.mkdir(parents=True, exist_ok=True)
     marker.write_text("1")
-    emit({"systemMessage": "Nightrun: this was a long session. Run /nightrun-ai:review to see where time went "
+    how = "/nightrun-ai:review" if HOST == "claude" else "the run-review skill"
+    emit({"systemMessage": f"Nightrun: this was a long session. Run {how} to see where time went "
                            "and save lessons for next time."})
 
 
 def main() -> int:
+    global HOST
+    args = sys.argv[1:]
+    if "--host" in args:
+        i = args.index("--host")
+        HOST = args[i + 1] if i + 1 < len(args) else HOST
+        del args[i:i + 2]
+    mode = args[0] if args else ""
+    out = sys.stdout
     try:
+        import io
+        sys.stdout = buf = io.StringIO()
         inp = json.load(sys.stdin) if not sys.stdin.isatty() else {}
-        {"pre-bash": pre_bash, "session-start": session_start, "stop": stop}[sys.argv[1]](inp)
+        {"pre-bash": pre_bash, "session-start": session_start, "stop": stop}[mode](inp)
+        sys.stdout = out
+        reply = buf.getvalue()
     except Exception:  # noqa: BLE001 - a hook must never break the session
-        pass
+        sys.stdout = out
+        reply = ""
+    if not reply and HOST == "cursor" and mode == "pre-bash":
+        reply = json.dumps({"permission": "allow"}) + "\n"  # Cursor blocks on an empty reply
+    out.write(reply)
     return 0
 
 

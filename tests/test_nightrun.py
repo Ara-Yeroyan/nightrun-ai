@@ -226,8 +226,9 @@ class Review(unittest.TestCase):
 HOOKS = [sys.executable, "-I", str(ROOT / "scripts" / "hooks.py")]
 
 
-def hook(name, payload, env=None):
-    return subprocess.run(HOOKS + [name], input=json.dumps(payload), capture_output=True, text=True, env=env)
+def hook(name, payload, env=None, host=None):
+    extra = ["--host", host] if host else []
+    return subprocess.run(HOOKS + [name] + extra, input=json.dumps(payload), capture_output=True, text=True, env=env)
 
 
 class V02(unittest.TestCase):
@@ -287,6 +288,48 @@ class V02(unittest.TestCase):
             self.assertEqual(hook("stop", {"transcript_path": str(t), "session_id": "s"}, env).stdout, "")
             self.assertEqual(hook("stop", {"transcript_path": str(t), "session_id": "s2",
                                            "stop_hook_active": True}, env).stdout, "")
+
+
+class V04(unittest.TestCase):
+    """One repo, three hosts: each gets its own manifest, hook file and reply shape."""
+
+    def test_manifests_point_at_existing_files(self):
+        load = lambda p: json.loads((ROOT / p).read_text())
+        versions = {load(".claude-plugin/plugin.json")["version"], load(".codex-plugin/plugin.json")["version"],
+                    load(".cursor-plugin/plugin.json")["version"]}
+        from nightrun import __version__
+        self.assertEqual(versions, {__version__})
+        self.assertTrue((ROOT / load(".codex-plugin/plugin.json")["extensions"]["com.openai"]["hooks"]).exists())
+        cursor = load(".cursor-plugin/plugin.json")
+        for key in ("hooks", "logo", "skills", "commands"):
+            self.assertTrue((ROOT / cursor[key]).exists(), key)
+        self.assertEqual(load("hooks/cursor.json")["version"], 1)
+        for p in ("hooks/codex.json", "hooks/cursor.json"):
+            self.assertIn("--host", (ROOT / p).read_text())
+
+    def test_every_skill_has_name_and_description(self):
+        for f in (ROOT / "skills").glob("*/SKILL.md"):
+            head = f.read_text().split("---")[1]
+            self.assertIn(f"name: {f.parent.name}", head)
+            self.assertIn("description:", head)
+
+    def test_cursor_shell_hook_always_allows(self):
+        warn = hook("pre-bash", {"command": "make -C build all"}, None, "cursor")
+        self.assertEqual(json.loads(warn.stdout)["permission"], "allow")
+        self.assertIn("nightrun", json.loads(warn.stdout)["agent_message"])
+        self.assertEqual(json.loads(hook("pre-bash", {"command": "ls"}, None, "cursor").stdout), {"permission": "allow"})
+        broken = subprocess.run(HOOKS + ["pre-bash", "--host", "cursor"], input="garbage",
+                                capture_output=True, text=True)
+        self.assertEqual(json.loads(broken.stdout), {"permission": "allow"})
+
+    def test_codex_and_cursor_session_start_give_cli_path(self):
+        with tempfile.TemporaryDirectory() as d:
+            env = {k: v for k, v in os.environ.items() if k != "CLAUDE_PROJECT_DIR"}
+            codex = json.loads(hook("session-start", {"cwd": d}, env, "codex").stdout)
+            self.assertIn("bin/nightrun", codex["hookSpecificOutput"]["additionalContext"])
+            cursor = json.loads(hook("session-start", {"workspace_roots": [d]}, env, "cursor").stdout)
+            self.assertIn("bin/nightrun", cursor["additional_context"])
+            self.assertEqual(hook("session-start", {"cwd": d}, env).stdout, "")  # Claude: bin/ already on PATH
 
 
 if __name__ == "__main__":

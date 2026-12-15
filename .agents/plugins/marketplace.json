@@ -1,0 +1,20 @@
+{
+  "name": "nightrun-ai",
+  "interface": {
+    "displayName": "Nightrun"
+  },
+  "plugins": [
+    {
+      "name": "nightrun-ai",
+      "source": {
+        "source": "local",
+        "path": "./"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Productivity"
+    }
+  ]
+}

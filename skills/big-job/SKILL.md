@@ -5,8 +5,8 @@ description: Use before and during any local job that runs longer than about a m
 
 # Big job
 
-Command: `nightrun` (on PATH while the plugin is enabled; otherwise
-`python3 "${CLAUDE_PLUGIN_ROOT}/bin/nightrun"`). Python 3.10+, standard library only.
+Command: `nightrun` (on PATH in Claude Code while the plugin is enabled; in Codex and Cursor, use the
+`python3 -I ".../bin/nightrun"` command the session-start note gives). Python 3.10+, standard library only.
 
 ## 1. Before starting
 
@@ -50,5 +50,5 @@ Command: `nightrun` (on PATH while the plugin is enabled; otherwise
 
 - `nightrun cleanup` lists processes started through `nightrun run` that are still alive; `nightrun cleanup --stop` ends
   them. Also stop GUI apps and servers you started.
-- For a long or slow run, offer `/nightrun-ai:review`.
+- For a long or slow run, offer a run review (the `run-review` skill; `/nightrun-ai:review` in Claude Code).
 - Project lessons from earlier runs (`.nightrun/lessons.md`) are loaded at session start; follow them.

@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.4.0 (2026-12-15)
+
+- Works in Codex and Cursor as well as Claude Code: `.codex-plugin/plugin.json`, `.cursor-plugin/plugin.json`,
+  marketplaces for each, and per-tool hook files (`hooks/codex.json`, `hooks/cursor.json`).
+- `scripts/hooks.py --host claude|codex|cursor` replies in each tool's documented format. On Cursor the shell
+  hook always answers `allow`, even on an internal error.
+- In Codex and Cursor, the session-start note gives the full `nightrun` command, since only Claude Code puts a
+  plugin's `bin/` on PATH.
+- New portable skills `parallel-plan` and `project-lessons` (the subagents, for tools without plugin subagents).
+- Plugin logo (`assets/logo.svg`).
+
 ## 0.3.0 (2026-12-15)
 
 - New `nightrun monitor`: one snapshot of battery level, charge state, thermal pressure, CPU and GPU use

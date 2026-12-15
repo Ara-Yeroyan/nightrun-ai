@@ -1,0 +1,24 @@
+{
+  "name": "nightrun-ai",
+  "version": "0.4.0",
+  "description": "Long agent jobs that survive crashes, keep your laptop cool, and get faster every run: preflight checks, smoke tests, resumable progress, parallel planning, warn-only hooks and post-run reviews with saved lessons.",
+  "author": {
+    "name": "Ara Yeroyan (Lemma Group)"
+  },
+  "homepage": "https://github.com/Ara-Yeroyan/nightrun-ai",
+  "repository": "https://github.com/Ara-Yeroyan/nightrun-ai",
+  "license": "MIT",
+  "keywords": [
+    "performance",
+    "batch",
+    "thermal",
+    "resume",
+    "parallel",
+    "review",
+    "local"
+  ],
+  "skills": "./skills/",
+  "commands": "./commands/",
+  "hooks": "./hooks/cursor.json",
+  "logo": "assets/logo.svg"
+}

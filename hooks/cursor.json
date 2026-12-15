@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "hooks": {
+    "beforeShellExecution": [
+      {
+        "command": "python3 -I \"${CURSOR_PLUGIN_ROOT:-.}/scripts/hooks.py\" pre-bash --host cursor",
+        "timeout": 10
+      }
+    ],
+    "sessionStart": [
+      {
+        "command": "python3 -I \"${CURSOR_PLUGIN_ROOT:-.}/scripts/hooks.py\" session-start --host cursor",
+        "timeout": 10
+      }
+    ]
+  }
+}
