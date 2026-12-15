@@ -6,13 +6,16 @@ import tempfile
 import time
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 from nightrun import load as _l, plan as _p, downloads as _d, review as _r  # noqa: E402
 import types
 hl = types.SimpleNamespace(plan_waves=_p.plan_waves, sha256=__import__("nightrun.common", fromlist=["x"]).sha256, analyse=_r.analyse, parse_transcript=_r.parse_transcript)
+from nightrun.monitor import Checkpoints, Guard, PAUSED, run_monitored  # noqa: E402
 from nightrun.progress import Progress  # noqa: E402
+from nightrun.telemetry import Battery, Health, parse_battery  # noqa: E402
 
 HL = [sys.executable, "-I", str(ROOT / "bin" / "nightrun")]
 
@@ -51,6 +54,88 @@ class ProgressTest(unittest.TestCase):
             self.assertTrue(p2.done(1))
             self.assertFalse(p2.done(2))
             self.assertEqual(p2.count, 1)
+            with p2:
+                p2.write(2, "finished after resume")
+            self.assertEqual(Progress(f).count, 2)
+
+
+class Monitor(unittest.TestCase):
+    def test_battery_can_discharge_on_ac(self):
+        battery = parse_battery("Now drawing from 'AC Power'\n -InternalBattery-0 (id=1) 8%; discharging; present: true")
+        self.assertEqual(battery, Battery("ac", 8, "discharging"))
+        self.assertIn("reserve 8%", Guard(8).evaluate(Health(battery), 0))
+        self.assertIsNone(Guard(8).evaluate(Health(Battery("ac", 8, "charging")), 0))
+
+    def test_falling_charge_on_ac_and_recovery(self):
+        guard = Guard(15)
+        for seconds, percent in ((0, 20), (60, 19), (120, 18), (180, 17)):
+            self.assertIsNone(guard.evaluate(Health(Battery("ac", percent, "not charging")), seconds))
+        self.assertEqual(guard.seconds_to_reserve(), 120)
+        self.assertIn("reserve 15%", guard.evaluate(Health(Battery("ac", 15, "not charging")), 240))
+        self.assertIsNone(guard.evaluate(Health(Battery("ac", 15, "charging")), 270))
+        self.assertIsNone(guard.seconds_to_reserve())
+
+    def test_critical_and_sustained_serious_thermal_pressure(self):
+        guard = Guard(15)
+        self.assertIsNone(guard.evaluate(Health(thermal="serious"), 0))
+        self.assertIsNone(guard.evaluate(Health(thermal="fair"), 30))
+        self.assertIsNone(guard.evaluate(Health(thermal="serious"), 60))
+        self.assertIn("serious", guard.evaluate(Health(thermal="serious"), 120))
+        self.assertIn("critical", Guard(15).evaluate(Health(thermal="critical"), 0))
+
+    def test_progress_counts_new_complete_ids_for_eta(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "results.jsonl"
+            path.write_bytes(b'{"id":1}\n{"id":2')
+            reader = Checkpoints(str(path), 4)
+            self.assertEqual(reader.progress(0), {"done": 1, "total": 4, "eta_seconds": None})
+            with path.open("ab") as output:
+                output.write(b'}\n{"id":1}\n{"id":3}\n')
+            self.assertEqual(reader.progress(60), {"done": 3, "total": 4, "eta_seconds": 30})
+
+    def test_low_battery_prevents_launch_and_records_pause(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "health.jsonl"
+            args = types.SimpleNamespace(battery_reserve=8, checkpoints=None, log=None, health_log=path)
+            with patch("nightrun.monitor.HostProbe") as probe:
+                probe.return_value.read.return_value = Health(Battery("battery", 8, "discharging"))
+                self.assertEqual(run_monitored(args, lambda: self.fail("launched with low battery")), PAUSED)
+            records = [json.loads(line) for line in path.read_text().splitlines()]
+            self.assertEqual([r["event"] for r in records], ["sample", "paused"])
+            self.assertEqual(records[-1]["exit_code"], PAUSED)
+
+    def test_running_job_can_checkpoint_on_guard_pause(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "health.jsonl"
+            checkpoint = Path(d) / "results.jsonl"
+            args = types.SimpleNamespace(battery_reserve=8, checkpoints=str(checkpoint), total_items=2,
+                                         log=None, health_log=path, interval=1, stop_grace=3)
+            code = r"""
+import signal, sys, time
+from pathlib import Path
+path = Path(sys.argv[1])
+def stop(*_):
+    with path.open("a") as out:
+        out.write('{"id":2}\n')
+    raise SystemExit(0)
+signal.signal(signal.SIGINT, stop)
+path.write_text('{"id":1}\n')
+time.sleep(20)
+"""
+            def launch():
+                return subprocess.Popen([sys.executable, "-c", code, str(checkpoint)], start_new_session=True)
+
+            def read():
+                if checkpoint.exists():
+                    return Health(Battery("battery", 8, "discharging"))
+                return Health(Battery("ac", 40, "charging"))
+
+            with patch("nightrun.monitor.HostProbe") as probe:
+                probe.return_value.read.side_effect = read
+                self.assertEqual(run_monitored(args, launch), PAUSED)
+            final = json.loads(path.read_text().splitlines()[-1])
+            self.assertEqual(final["progress"]["done"], 2)
+            self.assertEqual(final["event"], "paused")
 
 
 class Cli(unittest.TestCase):

@@ -40,7 +40,12 @@ class Progress:
         self._f = None
 
     def __enter__(self):
-        self._f = open(self.path, "a")
+        self._f = open(self.path, "a+b")
+        self._f.seek(0, os.SEEK_END)
+        if self._f.tell():
+            self._f.seek(-1, os.SEEK_END)
+            if self._f.read(1) != b"\n":
+                self._f.write(b"\n")  # Keep new records separate from a partial tail.
         return self
 
     def __exit__(self, *exc):
@@ -52,7 +57,7 @@ class Progress:
 
     def write(self, item_id, result) -> None:
         row = {self.key: item_id, "result": result}
-        self._f.write(json.dumps(row, default=_default) + "\n")
+        self._f.write((json.dumps(row, default=_default) + "\n").encode("utf-8"))
         self._f.flush()
         os.fsync(self._f.fileno())
         self._done.add(str(item_id))

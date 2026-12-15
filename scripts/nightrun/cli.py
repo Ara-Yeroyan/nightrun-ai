@@ -7,6 +7,7 @@
   register   store a downloaded file in the shared folder with a .sha256
   plan       group steps into waves that can run in parallel
   run        run a command with limited threads and lower priority
+  monitor    snapshot host battery, thermals and utilization
   disk       check free space before a big job
   clash      list other agent sessions and their working folders
   cleanup    list or stop processes started through `nightrun run`
@@ -23,6 +24,7 @@ from .downloads import cmd_find, cmd_register
 from .estimate import cmd_estimate
 from .lessons import cmd_lessons
 from .load import cmd_load
+from .monitor import cmd_monitor
 from .plan import cmd_plan
 from .review import cmd_review, cmd_sessions
 from .run import cmd_run
@@ -62,8 +64,19 @@ def main(argv=None) -> int:
     s = sp.add_parser("run"); s.set_defaults(f=cmd_run)
     s.add_argument("--threads", type=int, default=4)
     s.add_argument("--background", action="store_true", help="lowest priority (slower, coolest)")
-    s.add_argument("--log")
+    s.add_argument("--log", help="append job output to this file")
+    s.add_argument("--monitor", action="store_true", help="sample host health while the command runs")
+    s.add_argument("--interval", type=int, help="seconds between samples (default 30)")
+    s.add_argument("--battery-reserve", type=int, help="pause while discharging at this percent (default 15, 0 disables)")
+    s.add_argument("--stop-grace", type=int, help="seconds for the job to checkpoint after SIGINT (default 20)")
+    s.add_argument("--health-log", help="new JSONL file for samples and the outcome")
+    s.add_argument("--checkpoints", help="append-only JSONL with a unique id per finished item")
+    s.add_argument("--total-items", type=int, help="batch size for live progress and ETA")
     s.add_argument("cmd", nargs=argparse.REMAINDER)
+
+    s = sp.add_parser("monitor", help="sample host health once")
+    s.set_defaults(f=cmd_monitor)
+    s.add_argument("--json", action="store_true")
 
     s = sp.add_parser("disk"); s.set_defaults(f=cmd_disk)
     s.add_argument("--need", required=True); s.add_argument("--path", default=".")

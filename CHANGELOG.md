@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.0 (2026-12-15)
+
+- New `nightrun monitor`: one snapshot of battery level, charge state, thermal pressure, CPU and GPU use
+  (GPU and chip temperatures through `macmon` when installed).
+- `nightrun run --monitor`: live progress and ETA from the checkpoint file, a timestamped health log, and a
+  safe stop (Ctrl-C first so the job can save its checkpoint) at a battery reserve (default 15%) or on
+  critical or lasting serious thermal pressure. Detects a falling battery even when macOS reports AC power.
+- New skill `monitor-long-jobs`.
+
 ## 0.2.0 (2026-12-13)
 
 - `nightrun` command on PATH (plugin `bin/`), code split into modules under `scripts/nightrun/`.

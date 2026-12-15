@@ -3,17 +3,41 @@ from __future__ import annotations
 import datetime as dt
 import json
 import os
+import signal
 import shutil
 import subprocess
 import sys
+from contextlib import ExitStack
+from pathlib import Path
 
 from .common import IS_MAC, STATE
 from .load import thermal
+from .monitor import _stop, run_monitored
+
+
+def _monitor_options(a) -> None:
+    options = (a.interval, a.battery_reserve, a.stop_grace, a.health_log,
+               a.checkpoints, a.total_items)
+    if not a.monitor:
+        if any(option is not None for option in options):
+            raise SystemExit("monitoring options require --monitor")
+        return
+    a.interval = 30 if a.interval is None else a.interval
+    a.battery_reserve = 15 if a.battery_reserve is None else a.battery_reserve
+    a.stop_grace = 20 if a.stop_grace is None else a.stop_grace
+    if a.interval <= 0 or a.stop_grace < 0 or not 0 <= a.battery_reserve <= 100:
+        raise SystemExit("use a positive interval, nonnegative stop grace and battery reserve from 0 to 100")
+    if (a.checkpoints is None) != (a.total_items is None) or (a.total_items is not None and a.total_items <= 0):
+        raise SystemExit("use --checkpoints and a positive --total-items together")
+    paths = [Path(path).resolve() for path in (a.log, a.checkpoints, a.health_log) if path]
+    if len(set(paths)) != len(paths):
+        raise SystemExit("job log, checkpoints and health log need separate files")
 
 
 def cmd_run(a) -> int:
     if not a.cmd:
-        raise SystemExit("usage: nightrun run [--threads N] [--background] -- command ...")
+        raise SystemExit("usage: nightrun run [--threads N] [--background] [--monitor] -- command ...")
+    _monitor_options(a)
     env = dict(os.environ)
     for k in ("OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS",
               "VECLIB_MAXIMUM_THREADS", "NUMEXPR_NUM_THREADS"):
@@ -25,16 +49,38 @@ def cmd_run(a) -> int:
         cmd = ["taskpolicy", "-b" if a.background else "-c", *([] if a.background else ["utility"]), *cmd]
     elif shutil.which("nice"):
         cmd = ["nice", "-n", "15" if a.background else "10", *cmd]
-    therm = thermal()
-    if therm.startswith("WARNING"):
-        print(f"[nightrun] {therm}", file=sys.stderr)
-    log = None
-    if a.log:
-        log = open(a.log, "ab")
-        print(f"[nightrun] logging to {a.log}", file=sys.stderr)
-    p = subprocess.Popen(cmd, env=env, stdout=log or None, stderr=subprocess.STDOUT if log else None)
-    STATE.mkdir(parents=True, exist_ok=True)
-    with open(STATE / "started.jsonl", "a") as f:
-        f.write(json.dumps({"pid": p.pid, "cmd": a.cmd, "cwd": os.getcwd(),
-                            "started": dt.datetime.now().isoformat(timespec="seconds")}) + "\n")
-    return p.wait()
+    if not a.monitor:
+        therm = thermal()
+        if therm.startswith("WARNING"):
+            print(f"[nightrun] {therm}", file=sys.stderr)
+
+    try:
+        with ExitStack() as stack:
+            log = stack.enter_context(open(a.log, "ab")) if a.log else None
+            if log:
+                print(f"[nightrun] logging to {a.log}", file=sys.stderr)
+
+            def launch():
+                STATE.mkdir(parents=True, exist_ok=True)
+                with open(STATE / "started.jsonl", "a") as registry:
+                    p = subprocess.Popen(cmd, env=env, stdout=log,
+                                         stderr=subprocess.STDOUT if log else None,
+                                         start_new_session=a.monitor)
+                    try:
+                        controller = os.getpid() if a.monitor else p.pid
+                        registry.write(json.dumps({"pid": controller, "cmd": a.cmd, "cwd": os.getcwd(),
+                                                   "started": dt.datetime.now().isoformat(timespec="seconds")}) + "\n")
+                        registry.flush()
+                    except BaseException:
+                        if a.monitor:
+                            _stop(p, a.stop_grace, signal.SIGINT)
+                        else:
+                            p.terminate()
+                            p.wait()
+                        raise
+                return p
+
+            return run_monitored(a, launch) if a.monitor else launch().wait()
+    except (OSError, RuntimeError) as exc:
+        print(f"[nightrun] {exc}", file=sys.stderr)
+        return 1

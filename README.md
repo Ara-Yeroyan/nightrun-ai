@@ -61,6 +61,7 @@ claude --plugin-dir /path/to/nightrun-ai
 ### Skills (used automatically when relevant)
 
 - **big-job**: before and during heavy work.
+- **monitor-long-jobs**: live host health and checkpoint progress for unattended work.
 - **run-review**: after a long or slow run.
 
 ### Subagents
@@ -90,11 +91,14 @@ On PATH while the plugin is enabled (from `bin/`). Python 3.10+, standard librar
 | Before | `nightrun plan` | Parallel waves, file conflicts, heavy-step limit, Mermaid |
 | Before | `nightrun disk` / `clash` | Free space; other agents in the same folder |
 | During | `nightrun run` | Thread limits, lower priority, log file, PID tracking |
+| During | `nightrun monitor` / `nightrun run --monitor` | Host health snapshot or live battery, thermal and utilization readings with optional checkpoint progress and ETA |
 | During | `scripts/nightrun/progress.py` | Resumable progress: one JSON line per item, skip done items on restart |
 | After | `nightrun sessions` | Recent sessions with their length |
 | After | `nightrun review` | Timeline, slowest steps, failed and repeated commands, missed parallelism, tokens, comparison with the last run of the same kind |
 | After | `nightrun lessons` | Show or add project lessons |
 | After | `nightrun cleanup` | Stop leftover processes |
+
+See the [monitoring skill](skills/monitor-long-jobs/SKILL.md) for an overnight run example and pause behavior.
 
 ## Layout
 
@@ -105,15 +109,15 @@ scripts/nightrun/ load, estimate, smoke, downloads, plan, run, sysops, review, l
 scripts/hooks.py  the three hooks
 hooks/hooks.json  hook wiring
 commands/         slash commands
-skills/           big-job, run-review
+skills/           big-job, monitor-long-jobs, run-review
 agents/           run-reviewer, parallel-planner, lessons-keeper
 tests/
 ```
 
 ## Platform
 
-macOS gets full priority and heat features (`taskpolicy`, `pmset`). On Linux, `nice` is used and the heat
-check says "unknown".
+macOS gets full priority and heat features (`taskpolicy`, `pmset`). Live GPU load and CPU/GPU temperatures use an existing `macmon` on PATH.
+On Linux, `nice` is used and the monitor shows system CPU load.
 
 ## Data and privacy
 

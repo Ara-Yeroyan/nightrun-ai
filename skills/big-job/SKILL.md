@@ -37,6 +37,8 @@ Command: `nightrun` (on PATH while the plugin is enabled; otherwise
   `nightrun run --threads 4 --log <logfile> -- <command>`. It sets thread variables, adds `--threads` for Blender,
   lowers priority (`taskpolicy` on macOS, `nice` elsewhere), and records the PID for cleanup.
   Use `--background` for jobs that can wait (coolest, several times slower).
+- **Unattended runs.** Add `--monitor` for live battery, thermal and utilization readings. The
+  [monitoring skill](../monitor-long-jobs/SKILL.md) covers checkpoints, ETA and pause behavior.
 - **Sequential beats parallel** for CPU-heavy batches on a laptop. Prefer one process at a time.
 - **Resumable progress.** In Python batches use `scripts/nightrun/progress.py`:
   one flushed JSON line per finished item, skip items already done on restart, summaries built from the
