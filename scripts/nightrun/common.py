@@ -21,6 +21,13 @@ def _sh(cmd: list[str]) -> str:
         return ""
 
 
+def proc_start(pid: int) -> str:
+    """Start time of a running process as `ps` reports it, or "" if it is gone.
+
+    A PID alone is not an identity: the OS reuses PIDs. PID plus start time is."""
+    return " ".join(_sh(["ps", "-o", "lstart=", "-p", str(pid)]).split())
+
+
 def _human(seconds: float) -> str:
     seconds = int(round(seconds))
     h, rem = divmod(seconds, 3600)

@@ -215,6 +215,20 @@ def run_monitored(args, launch) -> int:
         nonlocal interrupt
         interrupt = signum
 
+    first = probe.read()
+    guards = {
+        "battery": ("off (--battery-reserve 0)" if not guard.reserve else
+                    f"on, stops at {guard.reserve}% while discharging" if first.battery.percent is not None else
+                    "INACTIVE: battery level unreadable"),
+        "thermal": (f"on, stops on critical or lasting serious (now {first.thermal})" if first.thermal else
+                    "INACTIVE: thermal state unreadable"),
+    }
+    for name, state in guards.items():
+        print(f"[nightrun] {name} guard: {state}", file=sys.stderr)
+    if getattr(args, "require_guards", False) and any(v.startswith("INACTIVE") for v in guards.values()):
+        print("[nightrun] not starting: --require-guards and a guard is inactive.", file=sys.stderr)
+        return 2
+
     with _journal(args.health_log) as journal:
         print(f"[nightrun] health log {journal.name}", file=sys.stderr)
         previous = {sig: signal.signal(sig, request_stop) for sig in (signal.SIGINT, signal.SIGTERM)}

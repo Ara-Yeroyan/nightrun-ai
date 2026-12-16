@@ -27,6 +27,15 @@
   <img src="assets/demo.svg" alt="nightrun load and nightrun review output" width="85%">
 </p>
 
+## Try it in 10 seconds
+
+```bash
+git clone https://github.com/Ara-Yeroyan/nightrun-ai && ./nightrun-ai/examples/resume-demo/demo.sh
+```
+
+It starts a 30-item batch, interrupts it halfway, runs it again, and the second run skips every item already
+saved. No model, no login, standard Python only.
+
 ## Install
 
 One repository works in **Claude Code**, **Codex** and **Cursor**. Each tool reads its own manifest; the

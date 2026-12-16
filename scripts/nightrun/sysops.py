@@ -5,7 +5,7 @@ import os
 import re
 import shutil
 
-from .common import STATE, _sh, _size
+from .common import proc_start, STATE, _sh, _size
 
 
 def cmd_disk(a) -> int:
@@ -44,20 +44,26 @@ def cmd_clash(a) -> int:
 
 def cmd_cleanup(a) -> int:
     f = STATE / "started.jsonl"
-    rows = [json.loads(l) for l in f.read_text().splitlines()] if f.exists() else []
-    alive = []
-    for r in rows:
+    rows = []
+    for line in (f.read_text().splitlines() if f.exists() else []):
         try:
-            os.kill(r["pid"], 0)
-            alive.append(r)
-        except (ProcessLookupError, PermissionError):
+            rows.append(json.loads(line))
+        except ValueError:
             pass
+    # Keep only entries whose PID still belongs to the same process (same start time). A finished job's
+    # PID may since have been reused by an unrelated program; such entries are dropped, never signalled.
+    alive = [r for r in rows if r.get("lstart") and proc_start(int(r.get("pid", 0))) == r["lstart"]]
+    if f.exists():
+        f.write_text("".join(json.dumps(r) + "\n" for r in alive))
     if not alive:
         print("No processes started by nightrun-ai are still running.")
         return 0
     for r in alive:
         print(f"pid {r['pid']}  since {r['started']}  {' '.join(r['cmd'])[:80]}")
         if a.stop:
+            if proc_start(r["pid"]) != r["lstart"]:
+                print("  skipped: process changed since the check")
+                continue
             os.kill(r["pid"], 15)
             print("  stopped (SIGTERM)")
     if not a.stop:

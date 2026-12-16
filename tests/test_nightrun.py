@@ -332,5 +332,45 @@ class V04(unittest.TestCase):
             self.assertEqual(hook("session-start", {"cwd": d}, env).stdout, "")  # Claude: bin/ already on PATH
 
 
+class V041(unittest.TestCase):
+    """Fixes from the December 15 review."""
+
+    def test_cleanup_never_signals_a_reused_pid(self):
+        with tempfile.TemporaryDirectory() as d:
+            me = os.getpid()
+            (Path(d) / "started.jsonl").write_text(
+                json.dumps({"pid": me, "cmd": ["old"], "started": "x", "lstart": "Mon Jan  1 00:00:00 2001"}) + "\n" +
+                json.dumps({"pid": me, "cmd": ["no-identity"], "started": "x"}) + "\n")
+            r = run("cleanup", "--stop", env=dict(os.environ, NIGHTRUN_HOME=d))
+            self.assertIn("No processes", r.stdout)  # this test process is alive, but not that job
+            self.assertEqual((Path(d) / "started.jsonl").read_text(), "")  # stale entries pruned
+
+    def test_cleanup_lists_a_verified_job(self):
+        from nightrun.common import proc_start
+        with tempfile.TemporaryDirectory() as d:
+            child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)"])
+            try:
+                (Path(d) / "started.jsonl").write_text(json.dumps(
+                    {"pid": child.pid, "cmd": ["sleeper"], "started": "x", "lstart": proc_start(child.pid)}) + "\n")
+                r = run("cleanup", env=dict(os.environ, NIGHTRUN_HOME=d))
+                self.assertIn(f"pid {child.pid}", r.stdout)
+            finally:
+                child.kill()
+                child.wait()
+
+    def test_estimate_refuses_failed_sample(self):
+        r = run("estimate", "--total-items", "10", "--", sys.executable, "-c", "raise SystemExit(3)")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("No estimate", r.stdout)
+
+    def test_smoke_deletes_stale_output_by_default(self):
+        with tempfile.TemporaryDirectory() as d:
+            stale = Path(d) / "out.json"
+            stale.write_text("{}")
+            r = run("smoke", "--expect", str(stale), "--", sys.executable, "-c", "pass")
+            self.assertEqual(r.returncode, 1)
+            self.assertIn("was not created", r.stdout)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -12,6 +12,7 @@ from pathlib import Path
 
 from .common import IS_MAC, STATE
 from .load import thermal
+from .common import proc_start
 from .monitor import _stop, run_monitored
 
 
@@ -19,7 +20,7 @@ def _monitor_options(a) -> None:
     options = (a.interval, a.battery_reserve, a.stop_grace, a.health_log,
                a.checkpoints, a.total_items)
     if not a.monitor:
-        if any(option is not None for option in options):
+        if any(option is not None for option in options) or a.require_guards:
             raise SystemExit("monitoring options require --monitor")
         return
     a.interval = 30 if a.interval is None else a.interval
@@ -69,6 +70,7 @@ def cmd_run(a) -> int:
                     try:
                         controller = os.getpid() if a.monitor else p.pid
                         registry.write(json.dumps({"pid": controller, "cmd": a.cmd, "cwd": os.getcwd(),
+                                                   "lstart": proc_start(controller),
                                                    "started": dt.datetime.now().isoformat(timespec="seconds")}) + "\n")
                         registry.flush()
                     except BaseException:

@@ -12,6 +12,9 @@ def cmd_estimate(a) -> int:
         rc = subprocess.call(a.cmd)
         sample = time.monotonic() - t0
         print(f"Sample command took {sample:.1f}s (exit {rc}). [measured]")
+        if rc != 0:
+            print("No estimate: the sample failed, so its time says nothing about a working run. Fix it first.")
+            return 1
     elif a.sample_seconds is not None:
         sample = a.sample_seconds
     else:

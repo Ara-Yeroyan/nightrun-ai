@@ -70,6 +70,8 @@ def main(argv=None) -> int:
     s.add_argument("--battery-reserve", type=int, help="pause while discharging at this percent (default 15, 0 disables)")
     s.add_argument("--stop-grace", type=int, help="seconds for the job to checkpoint after SIGINT (default 20)")
     s.add_argument("--health-log", help="new JSONL file for samples and the outcome")
+    s.add_argument("--require-guards", action="store_true",
+                   help="refuse to start if the battery or thermal guard cannot read its sensor")
     s.add_argument("--checkpoints", help="append-only JSONL with a unique id per finished item")
     s.add_argument("--total-items", type=int, help="batch size for live progress and ETA")
     s.add_argument("cmd", nargs=argparse.REMAINDER)
@@ -91,7 +93,10 @@ def main(argv=None) -> int:
     s = sp.add_parser("smoke"); s.set_defaults(f=cmd_smoke)
     s.add_argument("--items", type=int, default=2)
     s.add_argument("--expect", action="append", default=[], help="output file that must exist and parse")
-    s.add_argument("--fresh", action="store_true", help="delete expected outputs before running")
+    s.add_argument("--keep-old", dest="fresh", action="store_false",
+                   help="do not delete expected outputs before running (default: delete, so a stale file cannot pass)")
+    s.add_argument("--fresh", dest="fresh", action="store_true", help=argparse.SUPPRESS)  # old flag, now the default
+    s.set_defaults(fresh=True)
     s.add_argument("--total-items", type=int)
     s.add_argument("cmd", nargs=argparse.REMAINDER)
 

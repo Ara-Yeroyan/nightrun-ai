@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.4.1 (2026-12-15)
+
+- Fix: `nightrun cleanup` could stop an unrelated program that reused a finished job's PID. Each entry now
+  records the process start time; entries that no longer match are dropped and never signalled.
+- Fix: `nightrun estimate` no longer extrapolates from a sample run that failed.
+- Fix: `nightrun smoke` now deletes expected outputs before running by default, so a stale file cannot pass
+  (`--keep-old` restores the old behaviour).
+- `nightrun run --monitor` prints which guards are active before starting; `--require-guards` refuses to start
+  if the battery or thermal sensor is unreadable.
+- New `examples/resume-demo`: interrupt a 30-item batch, restart it, and see the saved items skipped.
+
 ## 0.4.0 (2026-12-15)
 
 - Works in Codex and Cursor as well as Claude Code: `.codex-plugin/plugin.json`, `.cursor-plugin/plugin.json`,

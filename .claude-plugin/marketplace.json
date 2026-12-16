@@ -10,7 +10,7 @@
       "name": "nightrun-ai",
       "source": "./",
       "description": "Plan, run and review big local jobs: load and heat check, estimates, download reuse, parallel planning, resumable progress, post-run review.",
-      "version": "0.4.0"
+      "version": "0.4.1"
     }
   ]
 }
