@@ -20,4 +20,8 @@ nightrun run --monitor --interval 30 --battery-reserve 15 \
 - The default battery reserve is 15%. Use the reserve the user requested, or `--battery-reserve 0` to disable the battery stop. macOS critical thermal pressure pauses immediately. Serious pressure pauses after it persists across readings for at least 60 seconds. CPU and GPU utilization are observations.
 - Exit 75 with a `paused` event means Nightrun refused to start or stopped the job. A running job gets SIGINT and 20 seconds to save progress by default, followed by stronger signals if needed. Monitor a foreground command. Detached services must be managed through their own lifecycle.
 - macOS battery and thermal state use built-in tools. If `macmon` is already on PATH and can read sensors, Nightrun shows GPU load, CPU cluster load and available temperatures. Otherwise it reports missing readings and tries the built-in CPU probe. On Linux, the monitor reports system CPU load. Missing readings appear as unavailable, and the guards need a corresponding reading to act.
+- Overnight: `nightrun run --overnight --until 07:00 [--sleep-after] --checkpoints results.jsonl --total-items N -- <command>`.
+  Keep-awake applies only on power and never fights the battery guard. Closing the lid still sleeps the Mac.
+  In the morning, read the summary `.md` printed at the end (next to the health log) and run its resume command
+  if the batch is unfinished.
 - For a pause or completion, report checkpoints saved, the outcome, runtime and log paths. If the user asked the Mac to sleep afterward, verify the job has stopped and its progress is saved before requesting sleep.

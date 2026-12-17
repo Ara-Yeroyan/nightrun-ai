@@ -36,6 +36,18 @@ git clone https://github.com/Ara-Yeroyan/nightrun-ai && ./nightrun-ai/examples/r
 It starts a 30-item batch, interrupts it halfway, runs it again, and the second run skips every item already
 saved. No model, no login, standard Python only.
 
+## Overnight mode
+
+```bash
+nightrun run --overnight --until 07:00 --sleep-after \
+  --checkpoints results.jsonl --total-items 500 -- python3 eval.py
+```
+
+- Keeps the Mac awake only while it is on power (`caffeinate -i`), and lets it sleep normally on battery.
+- At 07:00 the job gets Ctrl-C, saves its checkpoint and stops. Battery and heat guards still apply all night.
+- Writes a morning summary (`.md`): done or paused, why, items saved, battery and heat, and the resume command.
+- With `--sleep-after`, the Mac sleeps once the job has stopped and the summary is saved.
+
 ## Install
 
 One repository works in **Claude Code**, **Codex** and **Cursor**. Each tool reads its own manifest; the

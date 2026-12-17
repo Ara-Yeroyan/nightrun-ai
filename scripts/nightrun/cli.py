@@ -70,6 +70,14 @@ def main(argv=None) -> int:
     s.add_argument("--battery-reserve", type=int, help="pause while discharging at this percent (default 15, 0 disables)")
     s.add_argument("--stop-grace", type=int, help="seconds for the job to checkpoint after SIGINT (default 20)")
     s.add_argument("--health-log", help="new JSONL file for samples and the outcome")
+    s.add_argument("--overnight", action="store_true",
+                   help="unattended preset: --monitor plus --keep-awake (add --until and --sleep-after as needed)")
+    s.add_argument("--keep-awake", action="store_true",
+                   help="block idle sleep while on power (macOS caffeinate -i); released on battery")
+    s.add_argument("--until", help="stop cleanly at HH:MM or after +N[s|m|h], so the job saves its checkpoint")
+    s.add_argument("--summary", help="Markdown summary path (default: next to the health log)")
+    s.add_argument("--sleep-after", action="store_true",
+                   help="sleep the Mac once the job has stopped and the summary is written (macOS)")
     s.add_argument("--require-guards", action="store_true",
                    help="refuse to start if the battery or thermal guard cannot read its sensor")
     s.add_argument("--checkpoints", help="append-only JSONL with a unique id per finished item")

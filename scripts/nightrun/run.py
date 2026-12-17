@@ -3,6 +3,7 @@ from __future__ import annotations
 import datetime as dt
 import json
 import os
+import shlex
 import signal
 import shutil
 import subprocess
@@ -16,13 +17,37 @@ from .common import proc_start
 from .monitor import _stop, run_monitored
 
 
+def _resume_args(argv: list[str]) -> list[str]:
+    """The same command minus options that must be new on each attempt (log files are opened exclusively)."""
+    out, skip, before_cmd = [], False, True
+    for arg in argv:
+        if skip:
+            skip = False
+            continue
+        if before_cmd and arg in ("--health-log", "--summary"):
+            skip = True
+            continue
+        if before_cmd and arg.startswith(("--health-log=", "--summary=")):
+            continue
+        if arg == "--":
+            before_cmd = False
+        out.append(arg)
+    return out
+
+
 def _monitor_options(a) -> None:
+    if a.overnight:
+        a.monitor = a.keep_awake = True
     options = (a.interval, a.battery_reserve, a.stop_grace, a.health_log,
-               a.checkpoints, a.total_items)
+               a.checkpoints, a.total_items, a.until, a.summary)
     if not a.monitor:
-        if any(option is not None for option in options) or a.require_guards:
-            raise SystemExit("monitoring options require --monitor")
+        if any(option is not None for option in options) or a.require_guards or a.keep_awake or a.sleep_after:
+            raise SystemExit("monitoring options require --monitor (or --overnight)")
         return
+    from .overnight import parse_until
+    parse_until(a.until)  # reject a bad --until before anything starts
+    a.resume_cmd = "nightrun " + " ".join(shlex.quote(x) for x in _resume_args(sys.argv[1:]))
+
     a.interval = 30 if a.interval is None else a.interval
     a.battery_reserve = 15 if a.battery_reserve is None else a.battery_reserve
     a.stop_grace = 20 if a.stop_grace is None else a.stop_grace

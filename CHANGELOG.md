@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.5.0 (2026-12-17)
+
+Overnight mode for `nightrun run`:
+
+- `--keep-awake`: blocks idle sleep with macOS `caffeinate -i` only while on power, and releases it as soon as
+  the Mac runs on battery (or the battery falls while it reports AC). caffeinate exits on its own if nightrun dies.
+- `--until 07:00` or `--until +90m`: at the deadline the job gets Ctrl-C, saves its checkpoint and stops.
+- Morning summary: every monitored run writes a short Markdown file next to its health log (or `--summary PATH`)
+  with the outcome, why it stopped, items saved, battery and heat history, and the exact command to resume.
+- `--sleep-after`: sleeps the Mac once the job has stopped and the summary is written. Skipped if you stopped
+  the run yourself.
+- `--overnight`: preset for `--monitor --keep-awake`.
+
 ## 0.4.1 (2026-12-15)
 
 - Fix: `nightrun cleanup` could stop an unrelated program that reused a finished job's PID. Each entry now

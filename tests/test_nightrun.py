@@ -372,5 +372,47 @@ class V041(unittest.TestCase):
             self.assertIn("was not created", r.stdout)
 
 
+class V05(unittest.TestCase):
+    """Overnight mode: deadline, keep-awake on power, morning summary, sleep after."""
+
+    def test_parse_until(self):
+        import datetime as dt
+        from nightrun.overnight import parse_until
+        now = dt.datetime(2026, 12, 17, 23, 0)
+        self.assertEqual(parse_until("07:00", now), dt.datetime(2026, 12, 18, 7, 0))
+        self.assertEqual(parse_until("23:30", now), dt.datetime(2026, 12, 17, 23, 30))
+        self.assertEqual(parse_until("+90m", now), now + dt.timedelta(minutes=90))
+        with self.assertRaises(SystemExit):
+            parse_until("7am", now)
+
+    def test_resume_command_drops_one_shot_logs(self):
+        from nightrun.run import _resume_args
+        args = ["run", "--overnight", "--health-log", "h.jsonl", "--summary=s.md", "--", "job", "--summary", "x"]
+        self.assertEqual(_resume_args(args), ["run", "--overnight", "--", "job", "--summary", "x"])
+
+    def test_deadline_stops_and_writes_summary(self):
+        with tempfile.TemporaryDirectory() as d:
+            out, summary = Path(d) / "r.jsonl", Path(d) / "night.md"
+            env = dict(os.environ, NIGHTRUN_DRY_SLEEP="1", DEMO_ITEM_SECONDS="0.3")
+            r = run("run", "--overnight", "--until", "+3s", "--sleep-after", "--interval", "1",
+                    "--health-log", str(Path(d) / "h.jsonl"), "--summary", str(summary),
+                    "--checkpoints", str(out), "--total-items", "30", "--",
+                    sys.executable, str(ROOT / "examples" / "resume-demo" / "batch.py"), str(out), env=env)
+            self.assertEqual(r.returncode, 75, r.stderr)  # paused
+            self.assertIn("reached", r.stderr)
+            self.assertIn("would sleep the Mac", r.stderr)
+            text = summary.read_text()
+            self.assertIn("Why it stopped: deadline", text)
+            self.assertIn("## Resume", text)
+            self.assertNotIn("--health-log", text)
+            saved = len(out.read_text().splitlines())
+            self.assertTrue(0 < saved < 30, saved)
+
+    def test_overnight_flags_need_monitor(self):
+        r = run("run", "--until", "+1m", "--", "true")
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("--monitor", r.stderr + r.stdout)
+
+
 if __name__ == "__main__":
     unittest.main()

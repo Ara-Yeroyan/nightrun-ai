@@ -14,6 +14,7 @@ from dataclasses import asdict
 from pathlib import Path
 
 from .common import STATE, _human
+from .overnight import Awake, Story, parse_until, sleep_mac, write_summary
 from .telemetry import Health, HostProbe
 
 PAUSED = 75
@@ -229,6 +230,15 @@ def run_monitored(args, launch) -> int:
         print("[nightrun] not starting: --require-guards and a guard is inactive.", file=sys.stderr)
         return 2
 
+    deadline = parse_until(getattr(args, "until", None))
+    awake = Awake(getattr(args, "keep_awake", False))
+    story = Story()
+    if deadline:
+        print(f"[nightrun] deadline: stops at {deadline:%H:%M:%S} ({deadline:%a})", file=sys.stderr)
+    if awake.wanted:
+        print("[nightrun] keep-awake: " + ("on while on power, released on battery" if awake.cmd
+                                          else "unavailable (needs macOS caffeinate)"), file=sys.stderr)
+
     with _journal(args.health_log) as journal:
         print(f"[nightrun] health log {journal.name}", file=sys.stderr)
         previous = {sig: signal.signal(sig, request_stop) for sig in (signal.SIGINT, signal.SIGTERM)}
@@ -241,6 +251,12 @@ def run_monitored(args, launch) -> int:
                 elapsed = now - started
                 progress = checkpoints.progress(elapsed) if checkpoints else None
                 reason = guard.evaluate(health, now)
+                story.sample(health)
+                change = awake.update(not (health.battery.draining or guard.inferred_drain))
+                if change:
+                    story.note(change)
+                if not reason and deadline and dt.datetime.now() >= deadline:
+                    reason = f"deadline {deadline:%H:%M:%S} reached"
                 reserve_seconds = guard.seconds_to_reserve()
                 _record(journal, "sample", health=asdict(health), progress=progress, inferred_battery_drain=guard.inferred_drain,
                         seconds_to_reserve=reserve_seconds)
@@ -263,6 +279,9 @@ def run_monitored(args, launch) -> int:
                     started = time.monotonic()
 
                 next_sample = time.monotonic() + args.interval
+                if deadline:  # wake up on time for the deadline, not up to one interval late
+                    left = (deadline - dt.datetime.now()).total_seconds()
+                    next_sample = min(next_sample, time.monotonic() + max(0.0, left))
                 while not interrupt and (remaining := next_sample - time.monotonic()) > 0:
                     try:
                         process.wait(timeout=min(1, remaining))
@@ -277,6 +296,7 @@ def run_monitored(args, launch) -> int:
                 _stop(process, args.stop_grace, signal.SIGINT)
             raise
         finally:
+            awake.stop()
             for sig, handler in previous.items():
                 signal.signal(sig, handler)
             if dynamic:
@@ -294,4 +314,22 @@ def run_monitored(args, launch) -> int:
         if reason:
             summary += f" · {reason}"
         print(summary, file=sys.stderr, flush=True)
+
+        if reason:
+            story.note(f"stopped: {reason}")
+        report = Path(args.summary) if getattr(args, "summary", None) else Path(journal.name).with_suffix(".md")
+        try:
+            write_summary(report, story, status, reason, result, elapsed, progress, awake,
+                          resume=getattr(args, "resume_cmd", "nightrun run ..."))
+            print(f"[nightrun] summary {report}", file=sys.stderr, flush=True)
+        except OSError as exc:
+            print(f"[nightrun] could not write summary: {exc}", file=sys.stderr)
+
+        if getattr(args, "sleep_after", False):
+            if status == "interrupted":
+                print("[nightrun] not sleeping: you stopped the run yourself.", file=sys.stderr)
+            elif process is not None and process.poll() is None:
+                print("[nightrun] not sleeping: the job is still running.", file=sys.stderr)
+            else:
+                print(f"[nightrun] {sleep_mac()}", file=sys.stderr, flush=True)
         return result
