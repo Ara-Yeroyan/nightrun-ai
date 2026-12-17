@@ -1,0 +1,52 @@
+name: Release
+
+# Push a tag like v0.6.0 and this creates the GitHub Release by itself.
+# Notes come from that version's section in CHANGELOG.md; if there is none, GitHub lists the commits
+# since the previous tag instead.
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Run tests first
+        run: python3 -m unittest discover -s tests
+
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Release $TAG already exists; leaving it as is."
+            exit 0
+          fi
+          VERSION="${TAG#v}"
+          # The section between "## <version>" and the next "## " heading.
+          awk -v v="$VERSION" '
+            index($0, "## " v " ") == 1 || $0 == "## " v { found = 1; next }
+            found && /^## / { exit }
+            found { print }
+          ' CHANGELOG.md > notes.md
+          # A one-line summary under the heading becomes part of the title, e.g. "v0.5.0: Overnight mode".
+          TITLE="$TAG"
+          if [ -s notes.md ]; then
+            SUMMARY=$(grep -m1 -E '^Title: ' notes.md | sed 's/^Title: //')
+            [ -n "$SUMMARY" ] && TITLE="$TAG: $SUMMARY" && sed -i '/^Title: /d' notes.md
+            printf '\n\nFull history: [CHANGELOG.md](https://github.com/%s/blob/%s/CHANGELOG.md)\n' \
+              "$GITHUB_REPOSITORY" "$TAG" >> notes.md
+            gh release create "$TAG" --verify-tag --title "$TITLE" --notes-file notes.md
+          else
+            echo "No CHANGELOG section for $VERSION; using commits since the previous tag."
+            gh release create "$TAG" --verify-tag --title "$TITLE" --generate-notes
+          fi
